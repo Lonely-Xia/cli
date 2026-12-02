@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: MIT
 set -euo pipefail
 
-repo="${LARK_CLI_MEMORY_REPO:-https://github.com/Lonely-Xia/cli.git}"
+repo="${LARK_CLI_MEMORY_REPO:-https://github.com/arnold9672/cli.git}"
 branch="${LARK_CLI_MEMORY_BRANCH:-codex/work-map-only}"
 [[ "$(git check-ref-format --branch "$branch")" == "$branch" ]] || exit 1
 source_dir="${LARK_CLI_MEMORY_DIR:-$HOME/.lark-cli-memory}"
@@ -14,7 +14,7 @@ if [[ -d "$source_dir/.git" ]]; then
   cd "$source_dir"
   origin_url="$(git config --get remote.origin.url)"
   case "${origin_url%.git}" in
-    git@code.byted.org:lark_search/larksuite-cli|https://code.byted.org/lark_search/larksuite-cli|ssh://git@code.byted.org/lark_search/larksuite-cli|https://github.com/arnold9672/cli|git@github.com:arnold9672/cli|ssh://git@github.com/arnold9672/cli)
+    git@code.byted.org:lark_search/larksuite-cli|https://code.byted.org/lark_search/larksuite-cli|ssh://git@code.byted.org/lark_search/larksuite-cli)
       git ls-remote --exit-code --heads "$repo" "refs/heads/$branch" >/dev/null
       git remote set-url origin "$repo" ;;
   esac

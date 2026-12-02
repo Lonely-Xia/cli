@@ -24,7 +24,7 @@ const (
 	memoryUpdateGitTimeout   = 2 * time.Minute
 	memoryUpdateBuildTimeout = 10 * time.Minute
 	memoryModulePath         = "code.byted.org/lark_search/larksuite-cli"
-	memoryDefaultRepoURL     = "https://github.com/Lonely-Xia/cli.git"
+	memoryDefaultRepoURL     = "https://github.com/arnold9672/cli.git"
 	memoryManagedSkillsFile  = "memory-managed-skills.txt"
 	memoryPrimarySkill       = "memory-get"
 	memoryLegacyPrimarySkill = "lark-memory"

@@ -33,7 +33,7 @@ CLI 默认复用已有飞书配置和用户登录态。需要授权时执行：
 工作地图的发布分支为 `codex/work-map-only`。首次安装和从通用版迁移使用同一条命令（需要 Git 和 Go 1.23+）：
 
 ```bash
-bash -o pipefail -c 'curl -fsSL https://raw.githubusercontent.com/Lonely-Xia/cli/codex/work-map-only/scripts/install-work-map.sh | bash'
+bash -o pipefail -c 'curl -fsSL https://raw.githubusercontent.com/arnold9672/cli/codex/work-map-only/scripts/install-work-map.sh | bash'
 export PATH="$HOME/.local/bin:$PATH"
 lark-memory-cli memory --help
 ```
