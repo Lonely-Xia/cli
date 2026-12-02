@@ -309,8 +309,8 @@ func writeMemorySourceUpgradeNotes(io *cmdutil.IOStreams) {
 
 func memorySourceUpgradeNotes() []string {
 	return []string{
-		"Agent 读取 Memory 时优先选择 agentic_v1 版本；没有 agentic_v1 时回退到 default_variant_key。",
-		"时间范围图命令和选择器已更名为 graph-range；旧 graph-query 命令已移除。",
+		"Memory 命令仅保留工作地图根图和子图读取。",
+		"仅同步工作地图 Skill memory-get，并归档旧 Memory 入口。",
 	}
 }
 

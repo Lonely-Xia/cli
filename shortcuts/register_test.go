@@ -110,35 +110,20 @@ func TestRegisterShortcutsMountsBaseCommands(t *testing.T) {
 	}
 }
 
-func TestRegisterShortcutsMountsGraphCommandsUnderMemory(t *testing.T) {
+func TestRegisterShortcutsMountsOnlyWorkMapUnderMemory(t *testing.T) {
 	program := &cobra.Command{Use: "root"}
 	RegisterShortcuts(program, newRegisterTestFactory(t))
 
-	for _, name := range []string{"+graph-range", "+graph-one-hop", "+graph-search"} {
-		command, remaining, err := program.Find([]string{"memory", name})
-		if err != nil || command == nil || len(remaining) != 0 {
-			t.Fatalf("find memory %s: command=%#v remaining=%v err=%v", name, command, remaining, err)
-		}
-		if command.Hidden {
-			t.Fatalf("canonical memory %s must be visible", name)
-		}
-		if got := cmdmeta.Domain(command); got != "memory" {
-			t.Fatalf("memory %s domain = %q, want memory", name, got)
-		}
+	domain, remaining, err := program.Find([]string{"memory"})
+	if err != nil || domain == nil || len(remaining) != 0 {
+		t.Fatalf("find memory: command=%#v remaining=%v err=%v", domain, remaining, err)
 	}
-
-	for _, path := range [][]string{{"memory", "+one-hop"}} {
-		command, _, err := program.Find(path)
-		if err != nil || command == nil {
-			t.Fatalf("find compatibility alias %v: command=%#v err=%v", path, command, err)
-		}
-		if !command.Hidden {
-			t.Fatalf("compatibility alias %v must be hidden", path)
-		}
+	commands := domain.Commands()
+	if len(commands) != 1 || commands[0].Name() != "+get" || commands[0].Hidden {
+		t.Fatalf("memory commands = %v, want one visible +get", commands)
 	}
-
-	if command, _, err := program.Find([]string{"memory", "+graph-query"}); err == nil && command != nil && command.Name() == "+graph-query" {
-		t.Fatal("removed memory +graph-query command must not be registered")
+	if got := cmdmeta.Domain(commands[0]); got != "memory" {
+		t.Fatalf("memory +get domain = %q, want memory", got)
 	}
 }
 

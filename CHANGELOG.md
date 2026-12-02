@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### Removed
+
+- **work-map-only**: Ship the work map as the sole Memory command and Skill. Upgrades archive the retired Skill selectors.
+
 ### Changed
 
 - **memory**: Let `memory-writing-style` handle arbitrary writing queries; keep strict template replication and new-document creation conditional on an explicit rewrite request.

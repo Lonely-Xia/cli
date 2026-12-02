@@ -26,6 +26,8 @@ const (
 	memoryModulePath         = "code.byted.org/lark_search/larksuite-cli"
 	memoryDefaultRepoURL     = "https://github.com/arnold9672/cli.git"
 	memoryManagedSkillsFile  = "memory-managed-skills.txt"
+	memoryPrimarySkill       = "memory-get"
+	memoryLegacyPrimarySkill = "lark-memory"
 	memoryMinimumGoMajor     = 1
 	memoryMinimumGoMinor     = 23
 )
@@ -34,7 +36,10 @@ var (
 	memoryGoReadDir        = vfs.ReadDir
 	memoryGoVersionPattern = regexp.MustCompile(`\bgo(\d+)\.(\d+)`)
 	memorySkillNamePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
-	memoryRetiredSkills    = []string{"memory-graph-query"}
+	memoryRetiredSkills    = []string{
+		memoryLegacyPrimarySkill, "graph-search", "memory-list", "memory-graph-query",
+		"memory-graph-range", "memory-graph-one-hop", "memory-graph-search", "memory-writing-style",
+	}
 )
 
 // MemoryUpdateOptions describes a lark-memory-cli source-install update.
@@ -347,8 +352,8 @@ func syncMemorySkillsPreservingState(sourceDir string) ([]string, []string, stri
 	}
 	root := filepath.Join(home, ".agents", "skills")
 	legacyPrimaryState, legacyStateErr := activeDisabledState(
-		filepath.Join(home, ".codex", "skills", "lark-memory"),
-		filepath.Join(home, ".codex", "skills", ".disabled", "lark-memory"),
+		filepath.Join(home, ".codex", "skills", memoryLegacyPrimarySkill),
+		filepath.Join(home, ".codex", "skills", ".disabled", memoryLegacyPrimarySkill),
 	)
 	var warnings []string
 	if legacyStateErr != nil {
@@ -359,8 +364,7 @@ func syncMemorySkillsPreservingState(sourceDir string) ([]string, []string, stri
 	warnings = append(warnings, rootWarnings...)
 	archived, retiredWarnings := archiveRetiredAgentMemorySkills(home, memoryRetiredSkills)
 	warnings = append(warnings, retiredWarnings...)
-	duplicateSkills := append(append([]string(nil), managedSkills...), "graph-search")
-	duplicateSkills = append(duplicateSkills, memoryRetiredSkills...)
+	duplicateSkills := append(append([]string(nil), managedSkills...), memoryRetiredSkills...)
 	codexArchived, archiveWarnings := archiveCodexMemorySkillDuplicates(home, duplicateSkills)
 	archived = append(archived, codexArchived...)
 	warnings = append(warnings, archiveWarnings...)
@@ -464,8 +468,8 @@ func readManagedMemorySkills(sourceDir string) ([]string, error) {
 	if len(managed) == 0 {
 		return nil, fmt.Errorf("managed Memory skills manifest %q is empty", path)
 	}
-	if _, ok := seen["lark-memory"]; !ok {
-		return nil, fmt.Errorf("managed Memory skills manifest %q must include lark-memory", path)
+	if _, ok := seen[memoryPrimarySkill]; !ok {
+		return nil, fmt.Errorf("managed Memory skills manifest %q must include %s", path, memoryPrimarySkill)
 	}
 	return managed, nil
 }
@@ -473,15 +477,25 @@ func readManagedMemorySkills(sourceDir string) ([]string, error) {
 func syncMemorySkillRootPreservingState(sourceDir, root string, managedSkills []string, legacyPrimaryState string) ([]string, []string) {
 	var synced []string
 	var warnings []string
-	primaryActive := filepath.Join(root, "lark-memory")
-	primaryDisabled := filepath.Join(root, ".disabled", "lark-memory")
+	primaryActive := filepath.Join(root, memoryPrimarySkill)
+	primaryDisabled := filepath.Join(root, ".disabled", memoryPrimarySkill)
 	primaryState, err := activeDisabledState(primaryActive, primaryDisabled)
 	if err != nil {
 		warnings = append(warnings, err.Error())
 		primaryState = "missing"
 	}
-	if primaryState == "missing" && legacyPrimaryState == "disabled" {
-		primaryState = "disabled"
+	if primaryState == "missing" {
+		legacyAgentsState, err := activeDisabledState(
+			filepath.Join(root, memoryLegacyPrimarySkill),
+			filepath.Join(root, ".disabled", memoryLegacyPrimarySkill),
+		)
+		if err != nil {
+			warnings = append(warnings, err.Error())
+		}
+		primaryState = legacyAgentsState
+		if primaryState == "missing" && legacyPrimaryState == "disabled" {
+			primaryState = "disabled"
+		}
 	}
 
 	for _, skill := range managedSkills {

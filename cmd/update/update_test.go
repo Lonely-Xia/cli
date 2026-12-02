@@ -250,7 +250,7 @@ func TestUpdateMemorySource_JSON(t *testing.T) {
 				CurrentRevision:  "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
 				Version:          "v1.0.1",
 				Updated:          true,
-				SkillsSynced:     []string{"/home/me/.agents/skills/lark-memory"},
+				SkillsSynced:     []string{"/home/me/.agents/skills/memory-get"},
 				SkillsArchived:   []string{"/home/me/.codex/skills/.disabled/lark-memory-cli-duplicates/lark-memory"},
 			}, nil
 		}
@@ -311,7 +311,7 @@ func TestUpdateMemorySourceHumanShowsReadableVersion(t *testing.T) {
 				CurrentRevision:  "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
 				Version:          "v1.0.2",
 				Updated:          true,
-				SkillsSynced:     []string{"/home/me/.agents/skills/lark-memory"},
+				SkillsSynced:     []string{"/home/me/.agents/skills/memory-get"},
 				SkillsArchived:   []string{"/home/me/.codex/skills/.disabled/lark-memory-cli-duplicates/lark-memory"},
 			}, nil
 		}
@@ -341,11 +341,11 @@ func TestUpdateMemorySourceHumanShowsReadableVersion(t *testing.T) {
 	if !strings.Contains(out, "升级点:") {
 		t.Errorf("expected upgrade notes heading, got: %s", out)
 	}
-	if !strings.Contains(out, "Agent 读取 Memory 时优先选择 agentic_v1 版本；没有 agentic_v1 时回退到 default_variant_key。") {
+	if !strings.Contains(out, "Memory 命令仅保留工作地图根图和子图读取。") {
 		t.Errorf("expected memory variant upgrade note, got: %s", out)
 	}
-	if !strings.Contains(out, "时间范围图命令和选择器已更名为 graph-range") {
-		t.Errorf("expected graph-range migration note, got: %s", out)
+	if !strings.Contains(out, "仅同步工作地图 Skill memory-get") {
+		t.Errorf("expected work map skill migration note, got: %s", out)
 	}
 }
 

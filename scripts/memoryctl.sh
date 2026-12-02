@@ -12,8 +12,18 @@ DISABLED_BIN_DIR="$PREFIX/bin/.disabled"
 DISABLED_WRAPPER="$DISABLED_BIN_DIR/lark-memory-cli"
 MANAGED_SKILLS_FILE="$SOURCE_DIR/skills/memory-managed-skills.txt"
 MANAGED_SKILLS=()
-LEGACY_MEMORY_SKILLS=("graph-search" "memory-graph-query")
-RETIRED_AGENT_SKILLS=("memory-graph-query")
+PRIMARY_SKILL="memory-get"
+LEGACY_PRIMARY_SKILL="lark-memory"
+RETIRED_MEMORY_SKILLS=(
+  "$LEGACY_PRIMARY_SKILL"
+  "graph-search"
+  "memory-list"
+  "memory-graph-query"
+  "memory-graph-range"
+  "memory-graph-one-hop"
+  "memory-graph-search"
+  "memory-writing-style"
+)
 SHARED_SKILL="lark-shared"
 SKILL_LABELS=("agents")
 SKILL_ROOTS=("$HOME/.agents/skills")
@@ -65,9 +75,9 @@ load_managed_skills() {
   local found_primary=false
   local existing
   for existing in "${MANAGED_SKILLS[@]}"; do
-    [[ "$existing" != "lark-memory" ]] || found_primary=true
+    [[ "$existing" != "$PRIMARY_SKILL" ]] || found_primary=true
   done
-  [[ "$found_primary" == true ]] || fail "managed skills manifest must include lark-memory"
+  [[ "$found_primary" == true ]] || fail "managed skills manifest must include $PRIMARY_SKILL"
 }
 
 load_managed_skills
@@ -282,10 +292,13 @@ refresh_named_skill_root() {
 refresh_skill_root() {
   local root="$1"
   local primary_state
-  primary_state="$(path_state "$root/lark-memory" "$root/.disabled/lark-memory")"
-  [[ "$primary_state" != "conflict" ]] || fail "lark-memory exists in both active and disabled locations under $root"
-  if [[ "$primary_state" == "missing" && -e "$CODEX_SKILL_ROOT/.disabled/lark-memory" ]]; then
-    primary_state="disabled"
+  primary_state="$(path_state "$root/$PRIMARY_SKILL" "$root/.disabled/$PRIMARY_SKILL")"
+  [[ "$primary_state" != "conflict" ]] || fail "$PRIMARY_SKILL exists in both active and disabled locations under $root"
+  if [[ "$primary_state" == "missing" ]]; then
+    primary_state="$(path_state "$root/$LEGACY_PRIMARY_SKILL" "$root/.disabled/$LEGACY_PRIMARY_SKILL")"
+    if [[ "$primary_state" == "missing" && -e "$CODEX_SKILL_ROOT/.disabled/$LEGACY_PRIMARY_SKILL" ]]; then
+      primary_state="disabled"
+    fi
   fi
   local skill
   for skill in "${MANAGED_SKILLS[@]}"; do
@@ -329,7 +342,7 @@ archive_codex_duplicate() {
 archive_codex_duplicates() {
   ARCHIVED_CODEX_DUPLICATES=()
   local skill
-  for skill in "${MANAGED_SKILLS[@]}" "${LEGACY_MEMORY_SKILLS[@]}"; do
+  for skill in "${MANAGED_SKILLS[@]}" "${RETIRED_MEMORY_SKILLS[@]}"; do
     archive_codex_duplicate "$skill"
   done
 }
@@ -337,7 +350,7 @@ archive_codex_duplicates() {
 collect_codex_duplicates() {
   CODEX_DUPLICATES=()
   local skill
-  for skill in "${MANAGED_SKILLS[@]}" "${LEGACY_MEMORY_SKILLS[@]}"; do
+  for skill in "${MANAGED_SKILLS[@]}" "${RETIRED_MEMORY_SKILLS[@]}"; do
     [[ ! -e "$CODEX_SKILL_ROOT/$skill" ]] || CODEX_DUPLICATES+=("$CODEX_SKILL_ROOT/$skill")
   done
 }
@@ -345,7 +358,7 @@ collect_codex_duplicates() {
 archive_retired_agent_skills() {
   ARCHIVED_RETIRED_AGENT_SKILLS=()
   local skill active target
-  for skill in "${RETIRED_AGENT_SKILLS[@]}"; do
+  for skill in "${RETIRED_MEMORY_SKILLS[@]}"; do
     active="$HOME/.agents/skills/$skill"
     [[ -e "$active" ]] || continue
     target="$(next_skill_archive_path "$AGENT_RETIRED_ARCHIVE_ROOT" "$skill")"
@@ -358,7 +371,7 @@ archive_retired_agent_skills() {
 collect_retired_agent_skills() {
   ACTIVE_RETIRED_AGENT_SKILLS=()
   local skill active
-  for skill in "${RETIRED_AGENT_SKILLS[@]}"; do
+  for skill in "${RETIRED_MEMORY_SKILLS[@]}"; do
     active="$HOME/.agents/skills/$skill"
     [[ ! -e "$active" ]] || ACTIVE_RETIRED_AGENT_SKILLS+=("$active")
   done
@@ -585,12 +598,12 @@ case "$cmd" in
     print_status
     ;;
   refresh)
-    archive_retired_agent_skills
-    archive_codex_duplicates
     refresh_wrapper
     for root in "${SKILL_ROOTS[@]}"; do
       refresh_skill_root "$root"
     done
+    archive_retired_agent_skills
+    archive_codex_duplicates
     print_status
     ;;
   disable)

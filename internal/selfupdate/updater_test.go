@@ -146,195 +146,128 @@ func TestSyncMemoryWrapperPreservingStateKeepsDisabledWrapper(t *testing.T) {
 	}
 }
 
-func TestSyncMemorySkillsPreservingStateKeepsDisabledSkill(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	sourceDir := t.TempDir()
-	writeTestSkill(t, sourceDir, "lark-memory", "memory-v2")
-	writeTestSkill(t, sourceDir, "memory-graph-search", "graph-search-v2")
-	writeTestSkill(t, sourceDir, "lark-shared", "shared-v2")
-	writeManagedMemorySkillsManifest(t, sourceDir, "lark-memory", "memory-graph-search")
+func TestSyncMemorySkillsPreservesDisabledState(t *testing.T) {
+	for _, tc := range []struct {
+		name, root, skill string
+	}{
+		{"current selector", ".agents", "memory-get"},
+		{"legacy Agents selector", ".agents", "lark-memory"},
+		{"legacy Codex selector", ".codex", "lark-memory"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			home := t.TempDir()
+			t.Setenv("HOME", home)
+			sourceDir := t.TempDir()
+			writeTestSkill(t, sourceDir, "memory-get", "work-map-v2")
+			writeTestSkill(t, sourceDir, "lark-shared", "shared-v2")
+			writeManagedMemorySkillsManifest(t, sourceDir, "memory-get")
+			oldSkill := filepath.Join(home, tc.root, "skills", ".disabled", tc.skill)
+			if err := os.MkdirAll(oldSkill, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(oldSkill, "SKILL.md"), []byte("memory-v1"), 0o644); err != nil {
+				t.Fatal(err)
+			}
 
-	agentsDisabled := filepath.Join(home, ".agents", "skills", ".disabled", "lark-memory")
-	if err := os.MkdirAll(agentsDisabled, 0o755); err != nil {
-		t.Fatalf("mkdir disabled agents skill: %v", err)
-	}
-	if err := os.WriteFile(filepath.Join(agentsDisabled, "SKILL.md"), []byte("memory-v1"), 0o644); err != nil {
-		t.Fatalf("write old disabled agents skill: %v", err)
-	}
-
-	codexActive := filepath.Join(home, ".codex", "skills", "lark-memory")
-	if err := os.MkdirAll(codexActive, 0o755); err != nil {
-		t.Fatalf("mkdir active codex skill: %v", err)
-	}
-	if err := os.WriteFile(filepath.Join(codexActive, "SKILL.md"), []byte("memory-v1"), 0o644); err != nil {
-		t.Fatalf("write old active codex skill: %v", err)
-	}
-	codexGraphActive := filepath.Join(home, ".codex", "skills", "memory-graph-search")
-	if err := os.MkdirAll(codexGraphActive, 0o755); err != nil {
-		t.Fatalf("mkdir active codex graph skill: %v", err)
-	}
-	if err := os.WriteFile(filepath.Join(codexGraphActive, "SKILL.md"), []byte("graph-search-v1"), 0o644); err != nil {
-		t.Fatalf("write old active codex graph skill: %v", err)
-	}
-
-	synced, archived, warning := syncMemorySkillsPreservingState(sourceDir)
-	if warning != "" {
-		t.Fatalf("syncMemorySkillsPreservingState() warning = %q", warning)
-	}
-	assertFileContent(t, filepath.Join(agentsDisabled, "SKILL.md"), "memory-v2")
-	agentsGraphDisabled := filepath.Join(home, ".agents", "skills", ".disabled", "memory-graph-search")
-	assertFileContent(t, filepath.Join(agentsGraphDisabled, "SKILL.md"), "graph-search-v2")
-	if _, err := os.Stat(filepath.Join(home, ".agents", "skills", "lark-memory")); !os.IsNotExist(err) {
-		t.Fatalf("agents skill was re-enabled unexpectedly: %v", err)
-	}
-	if _, err := os.Stat(filepath.Join(home, ".agents", "skills", "memory-graph-search")); !os.IsNotExist(err) {
-		t.Fatalf("agents graph search skill was enabled unexpectedly: %v", err)
-	}
-	if _, err := os.Stat(codexActive); !os.IsNotExist(err) {
-		t.Fatalf("duplicate codex memory skill still active: %v", err)
-	}
-	if _, err := os.Stat(codexGraphActive); !os.IsNotExist(err) {
-		t.Fatalf("duplicate codex graph skill still active: %v", err)
-	}
-	archiveRoot := filepath.Join(home, ".codex", "skills", ".disabled", "lark-memory-cli-duplicates")
-	archivedMemory := filepath.Join(archiveRoot, "lark-memory")
-	archivedGraph := filepath.Join(archiveRoot, "memory-graph-search")
-	assertFileContent(t, filepath.Join(archivedMemory, "SKILL.md"), "memory-v1")
-	assertFileContent(t, filepath.Join(archivedGraph, "SKILL.md"), "graph-search-v1")
-	assertFileContent(t, filepath.Join(home, ".agents", "skills", "lark-shared", "SKILL.md"), "shared-v2")
-
-	wantSynced := []string{
-		agentsDisabled,
-		agentsGraphDisabled,
-		filepath.Join(home, ".agents", "skills", "lark-shared"),
-	}
-	for _, want := range wantSynced {
-		if !containsString(synced, want) {
-			t.Fatalf("synced = %#v, missing %q", synced, want)
-		}
-	}
-	for _, want := range []string{archivedMemory, archivedGraph} {
-		if !containsString(archived, want) {
-			t.Fatalf("archived = %#v, missing %q", archived, want)
-		}
+			synced, archived, warning := syncMemorySkillsPreservingState(sourceDir)
+			if warning != "" || len(archived) != 0 {
+				t.Fatalf("sync warning = %q, archived = %v", warning, archived)
+			}
+			root := filepath.Join(home, ".agents", "skills")
+			disabled := filepath.Join(root, ".disabled", "memory-get")
+			assertFileContent(t, filepath.Join(disabled, "SKILL.md"), "work-map-v2")
+			if _, err := os.Stat(filepath.Join(root, "memory-get")); !os.IsNotExist(err) {
+				t.Fatalf("work map skill was re-enabled: %v", err)
+			}
+			if !containsString(synced, disabled) {
+				t.Fatalf("synced = %v, missing %q", synced, disabled)
+			}
+		})
 	}
 }
 
-func TestSyncMemorySkillsRenamesGraphQuerySelector(t *testing.T) {
+func TestSyncMemorySkillsArchivesRetiredSkills(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	sourceDir := t.TempDir()
-	writeTestSkill(t, sourceDir, "lark-memory", "memory-v2")
-	writeTestSkill(t, sourceDir, "memory-graph-range", "graph-range-v1")
+	writeTestSkill(t, sourceDir, "memory-get", "work-map-v2")
 	writeTestSkill(t, sourceDir, "lark-shared", "shared-v2")
-	writeManagedMemorySkillsManifest(t, sourceDir, "lark-memory", "memory-graph-range")
-
-	agentsLegacy := filepath.Join(home, ".agents", "skills", "memory-graph-query")
-	if err := os.MkdirAll(agentsLegacy, 0o755); err != nil {
-		t.Fatal(err)
+	writeManagedMemorySkillsManifest(t, sourceDir, "memory-get")
+	legacySkills := []string{
+		"lark-memory", "graph-search", "memory-list", "memory-graph-query", "memory-graph-range",
+		"memory-graph-one-hop", "memory-graph-search", "memory-writing-style",
 	}
-	if err := os.WriteFile(filepath.Join(agentsLegacy, "SKILL.md"), []byte("old-query-selector"), 0o644); err != nil {
-		t.Fatal(err)
+	for _, root := range []string{".agents", ".codex"} {
+		for _, skill := range legacySkills {
+			writeTestSkill(t, filepath.Join(home, root), skill, "retired-"+skill)
+		}
 	}
-	codexLegacy := filepath.Join(home, ".codex", "skills", "memory-graph-query")
-	if err := os.MkdirAll(codexLegacy, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(codexLegacy, "SKILL.md"), []byte("old-query-duplicate"), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	writeTestSkill(t, filepath.Join(home, ".codex"), "memory-get", "duplicate")
+	writeTestSkill(t, filepath.Join(home, ".agents"), "unrelated-skill", "unrelated")
 
 	synced, archived, warning := syncMemorySkillsPreservingState(sourceDir)
 	if warning != "" {
-		t.Fatalf("syncMemorySkillsPreservingState() warning = %q", warning)
+		t.Fatalf("sync warning = %q", warning)
 	}
-	rangeSkill := filepath.Join(home, ".agents", "skills", "memory-graph-range")
-	assertFileContent(t, filepath.Join(rangeSkill, "SKILL.md"), "graph-range-v1")
-	if !containsString(synced, rangeSkill) {
-		t.Fatalf("synced = %#v, missing %q", synced, rangeSkill)
+	agentsRoot := filepath.Join(home, ".agents", "skills")
+	codexRoot := filepath.Join(home, ".codex", "skills")
+	current := filepath.Join(agentsRoot, "memory-get")
+	assertFileContent(t, filepath.Join(current, "SKILL.md"), "work-map-v2")
+	if !containsString(synced, current) {
+		t.Fatalf("synced = %v, missing %q", synced, current)
 	}
-	if _, err := os.Stat(agentsLegacy); !os.IsNotExist(err) {
-		t.Fatalf("retired Agent selector remains active: %v", err)
-	}
-	if _, err := os.Stat(codexLegacy); !os.IsNotExist(err) {
-		t.Fatalf("retired Codex selector remains active: %v", err)
-	}
-	agentsArchive := filepath.Join(home, ".agents", "skills", ".disabled", "lark-memory-cli-retired", "memory-graph-query")
-	codexArchive := filepath.Join(home, ".codex", "skills", ".disabled", "lark-memory-cli-duplicates", "memory-graph-query")
-	assertFileContent(t, filepath.Join(agentsArchive, "SKILL.md"), "old-query-selector")
-	assertFileContent(t, filepath.Join(codexArchive, "SKILL.md"), "old-query-duplicate")
-	for _, want := range []string{agentsArchive, codexArchive} {
-		if !containsString(archived, want) {
-			t.Fatalf("archived = %#v, missing %q", archived, want)
+	assertFileContent(t, filepath.Join(agentsRoot, "unrelated-skill", "SKILL.md"), "unrelated")
+	for _, root := range []struct {
+		path, archive string
+		skills        []string
+	}{
+		{agentsRoot, "lark-memory-cli-retired", legacySkills},
+		{codexRoot, "lark-memory-cli-duplicates", append(legacySkills, "memory-get")},
+	} {
+		for _, skill := range root.skills {
+			if _, err := os.Stat(filepath.Join(root.path, skill)); !os.IsNotExist(err) {
+				t.Fatalf("retired or duplicate selector %q remains active: %v", skill, err)
+			}
+			target := filepath.Join(root.path, ".disabled", root.archive, skill)
+			if !containsString(archived, target) {
+				t.Fatalf("archived = %v, missing %q", archived, target)
+			}
+			want := "retired-" + skill
+			if skill == "memory-get" {
+				want = "duplicate"
+			}
+			assertFileContent(t, filepath.Join(target, "SKILL.md"), want)
 		}
 	}
 }
 
 func TestReadManagedMemorySkillsRejectsInvalidManifest(t *testing.T) {
 	sourceDir := t.TempDir()
-	writeTestSkill(t, sourceDir, "lark-memory", "memory")
-	writeManagedMemorySkillsManifest(t, sourceDir, "lark-memory", "../escape")
+	writeTestSkill(t, sourceDir, "memory-get", "memory")
+	writeManagedMemorySkillsManifest(t, sourceDir, "memory-get", "../escape")
 
 	if _, err := readManagedMemorySkills(sourceDir); err == nil || !strings.Contains(err.Error(), "invalid managed Memory skill") {
 		t.Fatalf("readManagedMemorySkills() error = %v, want invalid managed skill", err)
 	}
 }
 
-func TestSyncMemorySkillsPreservesLegacyCodexDisabledState(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	sourceDir := t.TempDir()
-	writeTestSkill(t, sourceDir, "lark-memory", "memory-v2")
-	writeTestSkill(t, sourceDir, "memory-list", "list-v2")
-	writeTestSkill(t, sourceDir, "lark-shared", "shared-v2")
-	writeManagedMemorySkillsManifest(t, sourceDir, "lark-memory", "memory-list")
-
-	legacyDisabled := filepath.Join(home, ".codex", "skills", ".disabled", "lark-memory")
-	if err := os.MkdirAll(legacyDisabled, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(legacyDisabled, "SKILL.md"), []byte("memory-v1"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-
-	_, archived, warning := syncMemorySkillsPreservingState(sourceDir)
-	if warning != "" {
-		t.Fatalf("syncMemorySkillsPreservingState() warning = %q", warning)
-	}
-	if len(archived) != 0 {
-		t.Fatalf("archived = %#v, want none for already disabled codex copy", archived)
-	}
-	agentsDisabled := filepath.Join(home, ".agents", "skills", ".disabled")
-	assertFileContent(t, filepath.Join(agentsDisabled, "lark-memory", "SKILL.md"), "memory-v2")
-	assertFileContent(t, filepath.Join(agentsDisabled, "memory-list", "SKILL.md"), "list-v2")
-	if _, err := os.Stat(filepath.Join(home, ".agents", "skills", "lark-memory")); !os.IsNotExist(err) {
-		t.Fatalf("legacy disabled state was re-enabled: %v", err)
-	}
-	assertFileContent(t, filepath.Join(legacyDisabled, "SKILL.md"), "memory-v1")
-}
-
 func TestSyncMemorySkillsDiscoversNewManifestEntry(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	sourceDir := t.TempDir()
-	writeTestSkill(t, sourceDir, "lark-memory", "memory")
-	writeTestSkill(t, sourceDir, "memory-graph-search", "graph")
+	writeTestSkill(t, sourceDir, "memory-get", "work map")
 	writeTestSkill(t, sourceDir, "future-memory-skill", "future")
 	writeTestSkill(t, sourceDir, "lark-shared", "shared")
-	writeManagedMemorySkillsManifest(t, sourceDir, "lark-memory", "memory-graph-search", "future-memory-skill")
+	writeManagedMemorySkillsManifest(t, sourceDir, "memory-get", "future-memory-skill")
 
 	synced, archived, warning := syncMemorySkillsPreservingState(sourceDir)
-	if warning != "" {
-		t.Fatalf("syncMemorySkillsPreservingState() warning = %q", warning)
-	}
-	if len(archived) != 0 {
-		t.Fatalf("archived = %#v, want none", archived)
+	if warning != "" || len(archived) != 0 {
+		t.Fatalf("sync warning = %q, archived = %v", warning, archived)
 	}
 	future := filepath.Join(home, ".agents", "skills", "future-memory-skill")
 	assertFileContent(t, filepath.Join(future, "SKILL.md"), "future")
 	if !containsString(synced, future) {
-		t.Fatalf("synced = %#v, missing dynamically managed skill %q", synced, future)
+		t.Fatalf("synced = %v, missing dynamically managed skill %q", synced, future)
 	}
 	if _, err := os.Stat(filepath.Join(home, ".codex", "skills", "future-memory-skill")); !os.IsNotExist(err) {
 		t.Fatalf("future skill was duplicated into codex root: %v", err)

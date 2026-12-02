@@ -7,20 +7,23 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"os"
 	"regexp"
 	"strings"
+
+	larkcore "github.com/larksuite/oapi-sdk-go/v3/core"
 
 	"code.byted.org/lark_search/larksuite-cli/errs"
 	"code.byted.org/lark_search/larksuite-cli/shortcuts/common"
 )
 
 const (
-	workMapMemoryKey      = "work_map"
-	workMapHubMemoryKey   = "work_context_map"
-	workMapDefaultVariant = "4"
-	workMapDefaultTTEnv   = "ppe_memory_build_283"
-	payloadModeNode       = "node"
-	workMapBatchLimit     = 50
+	workMapMemoryKey    = "work_map"
+	workMapHubMemoryKey = "work_context_map"
+	workMapDefaultTTEnv = "ppe_memory_build_283"
+	envMemoryTTEnv      = "LARKSUITE_CLI_MEMORY_TT_ENV"
+	payloadModeNode     = "node"
+	workMapBatchLimit   = 50
 )
 
 var workMapSubKeyPattern = regexp.MustCompile(`^[\p{L}\p{Nd}_-]+(/[\p{L}\p{Nd}_-]+){0,5}$`)
@@ -53,7 +56,7 @@ type workMapItem struct {
 }
 
 func validateWorkMapGet(rctx *common.RuntimeContext) error {
-	if rctx.Changed("payload-mode") && rctx.Str("payload-mode") != payloadModeNode {
+	if rctx.Str("payload-mode") != payloadModeNode {
 		return errs.NewValidationError(errs.SubtypeInvalidArgument, "--memory-key work_map requires --payload-mode node").WithParam("--payload-mode")
 	}
 	if rctx.Format != "" && rctx.Format != "json" {
@@ -76,15 +79,16 @@ func validateWorkMapGet(rctx *common.RuntimeContext) error {
 }
 
 func workMapHeaders() http.Header {
-	headers := memoryExtraHeaders()
-	if headers.Get("X-Tt-Env") == "" {
-		headers.Set("X-Tt-Env", workMapDefaultTTEnv)
+	lane := strings.TrimSpace(os.Getenv(envMemoryTTEnv))
+	if lane == "" {
+		lane = workMapDefaultTTEnv
 	}
-	return headers
+	return http.Header{"X-Tt-Env": {lane}}
 }
 
 func getWorkMap(ctx context.Context, rctx *common.RuntimeContext, body map[string]interface{}, subKeys []string) error {
-	resp, err := requestMemoryAPI(rctx, ctx, http.MethodPost, getMemoryAPIPath, body, workMapHeaders())
+	req := &larkcore.ApiReq{HttpMethod: http.MethodPost, ApiPath: getMemoryAPIPath, Body: body}
+	resp, err := rctx.DoAPIWithHeadersContext(ctx, req, workMapHeaders())
 	if err != nil {
 		return err
 	}

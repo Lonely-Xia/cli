@@ -26,7 +26,7 @@ func TestWorkMapGetRoot(t *testing.T) {
 	reg.Register(stub)
 	err := runMemoryShortcut(t, MemoryGet, []string{"+get", "--memory-key", "work_map", "--as", "user"}, f, stdout)
 	require.NoError(t, err)
-	require.JSONEq(t, `{"memory_key":"work_context_map","payload_mode":"node","variant_key":"4"}`, string(stub.CapturedBody))
+	require.JSONEq(t, `{"memory_key":"work_context_map","payload_mode":"node"}`, string(stub.CapturedBody))
 	require.JSONEq(t, `{"ok":true,"identity":"user","data":{"memory_key":"work_map","payload":"# 工作地图\n项目 [P1]\n\n## 引用\nP1=proj_reading"}}`, stdout.String())
 	require.Empty(t, stderr.String())
 	assertMemoryLaneHeader(t, stub.CapturedHeaders, "ppe_memory_build_283")
@@ -77,15 +77,15 @@ func TestWorkMapGetBatch(t *testing.T) {
 			require.Empty(t, stderr.String())
 			require.JSONEq(t, fmt.Sprintf(`{"ok":%t,"identity":"user","data":{"memory_key":"work_map","items":[%s]}}`, !tc.partial, tc.wantItems), stdout.String())
 			var request struct {
-				MemoryKey   string   `json:"memory_key"`
-				PayloadMode string   `json:"payload_mode"`
-				VariantKey  string   `json:"variant_key"`
-				SubKeys     []string `json:"sub_keys"`
+				MemoryKey   string          `json:"memory_key"`
+				PayloadMode string          `json:"payload_mode"`
+				VariantKey  json.RawMessage `json:"variant_key"`
+				SubKeys     []string        `json:"sub_keys"`
 			}
 			require.NoError(t, json.Unmarshal(stub.CapturedBody, &request))
 			require.Equal(t, "work_context_map", request.MemoryKey)
 			require.Equal(t, "node", request.PayloadMode)
-			require.Equal(t, "4", request.VariantKey)
+			require.Empty(t, request.VariantKey)
 			require.Equal(t, tc.keys, request.SubKeys)
 			assertMemoryLaneHeader(t, stub.CapturedHeaders, "ppe_memory_build_283")
 		})
@@ -186,8 +186,9 @@ func TestWorkMapGetValidation(t *testing.T) {
 		{"work_map", []string{"--sub-key", "project/a/b/c/d/e/f"}, "--sub-key"},
 		{"work_map", []string{"--payload-mode", "full"}, "--payload-mode"},
 		{"work_map", []string{"--format", "pretty"}, "--format"},
-		{"personal_memory_snapshot", []string{"--sub-key", "project/one"}, "--sub-key"},
-		{"personal_memory_snapshot", []string{"--payload-mode", "node"}, "--payload-mode"},
+		{"personal_memory_snapshot", nil, "--memory-key"},
+		{"personal_memory_snapshot", []string{"--sub-key", "project/one"}, "--memory-key"},
+		{"work_context_map", nil, "--memory-key"},
 	} {
 		t.Run(fmt.Sprintf("%s %s", tc.key, tc.args), func(t *testing.T) {
 			f, stdout, _, _ := cmdutil.TestFactory(t, memoryTestConfig(t))
@@ -211,4 +212,9 @@ func TestWorkMapGetValidation(t *testing.T) {
 		require.Equal(t, "--sub-key", validation.Param)
 		require.Empty(t, stdout.String())
 	})
+}
+
+func assertMemoryLaneHeader(t *testing.T, headers http.Header, want string) {
+	t.Helper()
+	require.Equal(t, []string{want}, headers.Values("X-Tt-Env"))
 }

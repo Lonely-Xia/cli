@@ -3,50 +3,14 @@
 
 package memory
 
-import (
-	"code.byted.org/lark_search/larksuite-cli/internal/deprecation"
-	"code.byted.org/lark_search/larksuite-cli/shortcuts/common"
-)
+import "code.byted.org/lark_search/larksuite-cli/shortcuts/common"
 
 const (
-	memoryService       = "memory"
-	memoryScope         = "memory:hub"
-	memoryAPIBasePath   = "/open-apis/search/v2/memory_hub"
-	envMemoryTTEnv      = "LARKSUITE_CLI_MEMORY_TT_ENV"
-	payloadModeMetadata = "metadata"
-	payloadModeSummary  = "summary"
-	payloadModeFull     = "full"
+	memoryService = "memory"
+	memoryScope   = "memory:hub"
 )
 
-// Shortcuts returns all Memory Hub shortcuts.
+// Shortcuts returns the work map shortcut under the Memory domain.
 func Shortcuts() []common.Shortcut {
-	return []common.Shortcut{
-		MemoryList,
-		MemoryGet,
-		MemoryGraphRange,
-		MemoryGraphOneHop,
-		MemoryGraphSearch,
-		MemoryWritingStyle,
-		MemoryOneHop,
-	}
-}
-
-func deprecatedShortcutAlias(current common.Shortcut, legacyService, legacyCommand, replacement string) common.Shortcut {
-	alias := current
-	alias.Service = legacyService
-	alias.Command = legacyCommand
-	alias.Hidden = true
-	notice := &deprecation.Notice{
-		Command:     legacyService + " " + legacyCommand,
-		Replacement: replacement,
-		Skill:       "lark-memory",
-	}
-	previousOnInvoke := alias.OnInvoke
-	alias.OnInvoke = func() {
-		if previousOnInvoke != nil {
-			previousOnInvoke()
-		}
-		deprecation.SetPending(notice)
-	}
-	return alias
+	return []common.Shortcut{MemoryGet}
 }

@@ -30,7 +30,11 @@ func TestWorkMapGetLive(t *testing.T) {
 		result, err := clie2e.RunCmd(ctx, clie2e.Request{Args: args, DefaultAs: "user", Format: "json"})
 		require.NoError(t, err)
 		if result.ExitCode != 0 {
-			t.Fatal(memoryGraphLiveFailureDetails(result.Stderr))
+			t.Fatalf("work map read failed: type=%q subtype=%q code=%q log_id=%q",
+				gjson.Get(result.Stderr, "error.type").String(),
+				gjson.Get(result.Stderr, "error.subtype").String(),
+				gjson.Get(result.Stderr, "error.code").Raw,
+				gjson.Get(result.Stderr, "error.log_id").String())
 		}
 		require.True(t, gjson.Get(result.Stdout, "ok").Bool(), "work map read must report success")
 		data := gjson.Get(result.Stdout, "data")
