@@ -3,8 +3,16 @@
 # SPDX-License-Identifier: MIT
 set -euo pipefail
 
-SOURCE_DIR="${LARK_CLI_MEMORY_DIR:-$HOME/.lark-cli-memory}"
-PREFIX="${LARK_CLI_PREFIX:-$HOME/.local}"
+if [[ "${BASH_SOURCE[0]}" == */bin/memoryctl ]]; then
+  installed_source="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+else
+  installed_source="$HOME/.lark-cli-memory"
+fi
+SOURCE_DIR="${LARK_CLI_MEMORY_DIR:-$installed_source}"
+PREFIX="${LARK_CLI_PREFIX:-}"
+if [[ -z "$PREFIX" ]]; then
+  PREFIX="$(git -C "$SOURCE_DIR" config --local --get larkMemory.prefix 2>/dev/null)" || PREFIX="$HOME/.local"
+fi
 APP_DIR="$PREFIX/libexec/lark-memory-cli"
 APP_BIN="$APP_DIR/lark-cli"
 WRAPPER="$PREFIX/bin/lark-memory-cli"
@@ -43,6 +51,7 @@ Usage:
   memoryctl enable [--json]
   memoryctl refresh [--json]
   memoryctl disable [--json] [--skills-only]
+  memoryctl uninstall [--json]
 
 Environment:
   LARK_CLI_MEMORY_DIR    source checkout, default: $HOME/.lark-cli-memory
@@ -616,6 +625,28 @@ case "$cmd" in
       disable_wrapper
     fi
     print_status
+    ;;
+  uninstall)
+    [[ "$SKILLS_ONLY" == false ]] || fail "--skills-only is supported by disable"
+    # Only remove this installation's runtime. Leave source, credentials,
+    # shared skills and archives from older installations available.
+    if [[ -f "$APP_DIR/update-source" ]]; then
+      owner="$(git config --file "$APP_DIR/update-source" --get install.sourceDir)"
+      [[ "$owner" == "$(cd "$SOURCE_DIR" && pwd)" ]] || fail "this binary belongs to a different checkout: $owner"
+    fi
+    rm -f -- "$WRAPPER" "$DISABLED_WRAPPER" "$APP_BIN" "$APP_DIR/update-source"
+    for root in "${SKILL_ROOTS[@]}"; do
+      for skill in "${MANAGED_SKILLS[@]}"; do
+        rm -rf -- "$root/$skill" "$root/.disabled/$skill"
+      done
+    done
+    rmdir "$APP_DIR" 2>/dev/null || true
+    rm -f -- "$SOURCE_DIR/bin/memoryctl"
+    if [[ "$JSON_OUTPUT" == true ]]; then
+      printf '%s\n' '{"ok":true,"status":"uninstalled"}'
+    else
+      printf 'Work map CLI uninstalled. Source checkout retained at %s\n' "$SOURCE_DIR"
+    fi
     ;;
   -h|--help|help)
     usage

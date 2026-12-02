@@ -120,7 +120,7 @@ func NewCmdUpdate(f *cmdutil.Factory) *cobra.Command {
 
 Detects the installation method automatically:
   - npm install: runs npm install -g @larksuite/cli@<version>
-  - lark-memory-cli source install: pulls jhn_memory, rebuilds, and syncs skills
+  - lark-memory-cli source install: pulls the installed release branch, rebuilds, and syncs the work map skill
   - manual/other: shows GitHub Releases download URL
 
 Use --json for structured output (for AI agents and scripts).
@@ -195,7 +195,6 @@ func doMemorySourceUpdate(opts *UpdateOptions, io *cmdutil.IOStreams, cur string
 		SourceDir:   detect.SourceDir,
 		AppDir:      detect.AppDir,
 		WrapperPath: detect.WrapperPath,
-		Branch:      selfupdate.MemoryDefaultBranch,
 		Check:       opts.Check,
 		Force:       opts.Force,
 	})

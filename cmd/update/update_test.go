@@ -242,7 +242,7 @@ func TestUpdateMemorySource_JSON(t *testing.T) {
 				t.Fatalf("unexpected memory update opts: %+v", opts)
 			}
 			return &selfupdate.MemoryUpdateResult{
-				Branch:           selfupdate.MemoryDefaultBranch,
+				Branch:           "codex/work-map-only",
 				SourceDir:        opts.SourceDir,
 				BinaryPath:       opts.AppDir + "/lark-cli",
 				WrapperPath:      opts.WrapperPath,
@@ -302,7 +302,7 @@ func TestUpdateMemorySourceHumanShowsReadableVersion(t *testing.T) {
 		}
 		u.MemoryUpdateOverride = func(opts selfupdate.MemoryUpdateOptions) (*selfupdate.MemoryUpdateResult, error) {
 			return &selfupdate.MemoryUpdateResult{
-				Branch:           selfupdate.MemoryDefaultBranch,
+				Branch:           "codex/work-map-only",
 				SourceDir:        opts.SourceDir,
 				BinaryPath:       opts.AppDir + "/lark-cli",
 				WrapperPath:      opts.WrapperPath,
@@ -377,7 +377,7 @@ func TestUpdateMemorySourceCheck_JSON(t *testing.T) {
 				t.Fatal("expected check mode")
 			}
 			return &selfupdate.MemoryUpdateResult{
-				Branch:           selfupdate.MemoryDefaultBranch,
+				Branch:           "codex/work-map-only",
 				SourceDir:        opts.SourceDir,
 				BinaryPath:       opts.AppDir + "/lark-cli",
 				WrapperPath:      opts.WrapperPath,

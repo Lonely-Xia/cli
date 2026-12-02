@@ -19,12 +19,12 @@ import (
 )
 
 const (
-	MemoryDefaultBranch = "jhn_memory"
+	memoryInstallRecord = "update-source"
 
 	memoryUpdateGitTimeout   = 2 * time.Minute
 	memoryUpdateBuildTimeout = 10 * time.Minute
 	memoryModulePath         = "code.byted.org/lark_search/larksuite-cli"
-	memoryDefaultRepoURL     = "https://github.com/arnold9672/cli.git"
+	memoryDefaultRepoURL     = "https://github.com/Lonely-Xia/cli.git"
 	memoryManagedSkillsFile  = "memory-managed-skills.txt"
 	memoryPrimarySkill       = "memory-get"
 	memoryLegacyPrimarySkill = "lark-memory"
@@ -47,7 +47,6 @@ type MemoryUpdateOptions struct {
 	SourceDir   string
 	AppDir      string
 	WrapperPath string
-	Branch      string
 	Check       bool
 	Force       bool
 }
@@ -75,22 +74,17 @@ func (u *Updater) UpdateMemorySource(opts MemoryUpdateOptions) (*MemoryUpdateRes
 	if u.MemoryUpdateOverride != nil {
 		return u.MemoryUpdateOverride(opts)
 	}
-	if opts.Branch == "" {
-		opts.Branch = MemoryDefaultBranch
-	}
-	if opts.SourceDir == "" {
-		dir, err := memorySourceDir()
-		if err != nil {
-			return nil, fmt.Errorf("resolve memory source dir: %w", err)
-		}
-		opts.SourceDir = dir
-	}
 	if opts.AppDir == "" {
 		return nil, fmt.Errorf("memory app dir is empty")
 	}
 	if opts.WrapperPath == "" {
 		return nil, fmt.Errorf("memory wrapper path is empty")
 	}
+	sourceDir, branch, err := memoryUpdateSource(opts.AppDir, opts.SourceDir)
+	if err != nil {
+		return nil, err
+	}
+	opts.SourceDir = sourceDir
 	opts.SourceDir = filepath.Clean(opts.SourceDir)
 	opts.AppDir = filepath.Clean(opts.AppDir)
 	opts.WrapperPath = filepath.Clean(opts.WrapperPath)
@@ -112,7 +106,7 @@ func (u *Updater) UpdateMemorySource(opts MemoryUpdateOptions) (*MemoryUpdateRes
 	previous = strings.TrimSpace(previous)
 
 	result := &MemoryUpdateResult{
-		Branch:           opts.Branch,
+		Branch:           branch,
 		SourceDir:        opts.SourceDir,
 		BinaryPath:       filepath.Join(opts.AppDir, "lark-cli"),
 		WrapperPath:      opts.WrapperPath,
@@ -121,7 +115,7 @@ func (u *Updater) UpdateMemorySource(opts MemoryUpdateOptions) (*MemoryUpdateRes
 	}
 
 	if opts.Check {
-		remote, err := remoteBranchRevision(opts.SourceDir, opts.Branch)
+		remote, err := remoteBranchRevision(opts.SourceDir, branch)
 		if err != nil {
 			return nil, err
 		}
@@ -130,13 +124,13 @@ func (u *Updater) UpdateMemorySource(opts MemoryUpdateOptions) (*MemoryUpdateRes
 		return result, nil
 	}
 
-	if _, err := gitOutput(opts.SourceDir, memoryUpdateGitTimeout, "fetch", "origin", opts.Branch); err != nil {
+	if _, err := gitOutput(opts.SourceDir, memoryUpdateGitTimeout, "fetch", "origin", branch); err != nil {
 		return nil, err
 	}
-	if _, err := gitOutput(opts.SourceDir, memoryUpdateGitTimeout, "checkout", opts.Branch); err != nil {
+	if _, err := gitOutput(opts.SourceDir, memoryUpdateGitTimeout, "checkout", branch); err != nil {
 		return nil, err
 	}
-	if _, err := gitOutput(opts.SourceDir, memoryUpdateGitTimeout, "pull", "--ff-only", "origin", opts.Branch); err != nil {
+	if _, err := gitOutput(opts.SourceDir, memoryUpdateGitTimeout, "pull", "--ff-only", "origin", branch); err != nil {
 		return nil, err
 	}
 	if _, err := gitOutput(opts.SourceDir, memoryUpdateGitTimeout, "fetch", "--tags", "--force", "origin"); err != nil {
@@ -182,6 +176,48 @@ func (u *Updater) UpdateMemorySource(opts MemoryUpdateOptions) (*MemoryUpdateRes
 	result.SkillsArchived = archived
 	result.SkillsWarning = warning
 	return result, nil
+}
+
+// New installs pin their source checkout and branch next to the executable.
+func memoryUpdateSource(appDir, legacySource string) (string, string, error) {
+	record := filepath.Join(appDir, memoryInstallRecord)
+	_, err := vfs.Stat(record)
+	var source, branch string
+	if os.IsNotExist(err) {
+		source = legacySource
+		if source == "" {
+			source, err = memorySourceDir()
+			if err != nil {
+				return "", "", err
+			}
+		}
+		branch, err = gitOutput(source, memoryUpdateGitTimeout, "symbolic-ref", "--short", "HEAD")
+		if err != nil {
+			return "", "", fmt.Errorf("cannot determine installed branch; rerun the source installer: %w", err)
+		}
+	} else {
+		if err != nil {
+			return "", "", err
+		}
+		source, err = gitOutput(appDir, memoryUpdateGitTimeout, "config", "--file", memoryInstallRecord, "--get", "install.sourceDir")
+		if err != nil {
+			return "", "", err
+		}
+		source = strings.TrimSuffix(source, "\n")
+		if !filepath.IsAbs(source) {
+			return "", "", fmt.Errorf("expected an absolute checkout path in %s", record)
+		}
+		branch, err = gitOutput(appDir, memoryUpdateGitTimeout, "config", "--file", memoryInstallRecord, "--get", "install.branch")
+		if err != nil {
+			return "", "", err
+		}
+	}
+	branch = strings.TrimSpace(branch)
+	valid, err := gitOutput(source, memoryUpdateGitTimeout, "check-ref-format", "--branch", branch)
+	if err != nil || branch == "" || strings.TrimSpace(valid) != branch {
+		return "", "", fmt.Errorf("invalid installed branch %q", branch)
+	}
+	return source, branch, nil
 }
 
 func migrateMemoryOrigin(sourceDir string) error {

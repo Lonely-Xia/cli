@@ -61,3 +61,25 @@ func mustRunMemoryGit(t *testing.T, dir string, args ...string) string {
 	}
 	return out
 }
+
+func TestMemoryUpdateSourceUsesInstalledBranch(t *testing.T) {
+	source, app := t.TempDir(), t.TempDir()
+	mustRunMemoryGit(t, source, "init", "-b", "legacy")
+	check := func(want string) {
+		t.Helper()
+		gotSource, branch, err := memoryUpdateSource(app, source)
+		if err != nil || gotSource != source || branch != want {
+			t.Fatalf("memoryUpdateSource = %q, %q, %v; want %q, %q", gotSource, branch, err, source, want)
+		}
+	}
+	check("legacy")
+	mustRunMemoryGit(t, app, "config", "--file", memoryInstallRecord, "install.sourceDir", source)
+	for _, branch := range []string{"codex/work-map-only", "feat/another-capability"} {
+		mustRunMemoryGit(t, app, "config", "--file", memoryInstallRecord, "install.branch", branch)
+		check(branch)
+	}
+	mustRunMemoryGit(t, app, "config", "--file", memoryInstallRecord, "--unset", "install.branch")
+	if _, _, err := memoryUpdateSource(app, source); err == nil {
+		t.Fatal("incomplete install record silently selected another branch")
+	}
+}

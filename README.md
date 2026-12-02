@@ -28,26 +28,37 @@ CLI 默认复用已有飞书配置和用户登录态。需要授权时执行：
 ./lark-cli auth login --scope "memory:hub"
 ```
 
-## 安装与管理
+## 安装与迁移
 
-在当前分支的源码目录构建后，可将二进制安装到专用入口，并让 `memoryctl` 同步工作地图 Skill：
-
-```bash
-mkdir -p "$HOME/.local/libexec/lark-memory-cli"
-install -m 755 ./lark-cli "$HOME/.local/libexec/lark-memory-cli/lark-cli"
-LARK_CLI_MEMORY_DIR="$PWD" bash scripts/memoryctl.sh enable
-```
-
-`memoryctl` 会在 `~/.local/bin` 创建 `lark-memory-cli`，并把 `memory-get` 同步到 `~/.agents/skills`。缺少 `lark-shared` 时会补装共享授权指引。旧 Memory Skill 会从可发现位置移动到相应技能目录的 `.disabled` 归档区，可以恢复。重开 Codex 会话以加载新的 Skill 清单。
+工作地图的发布分支为 `codex/work-map-only`。首次安装和从通用版迁移使用同一条命令（需要 Git 和 Go 1.23+）：
 
 ```bash
-LARK_CLI_MEMORY_DIR="$PWD" bash scripts/memoryctl.sh status --json
-LARK_CLI_MEMORY_DIR="$PWD" bash scripts/memoryctl.sh refresh
-LARK_CLI_MEMORY_DIR="$PWD" bash scripts/memoryctl.sh disable --skills-only
+bash -o pipefail -c 'curl -fsSL https://raw.githubusercontent.com/Lonely-Xia/cli/codex/work-map-only/scripts/install-work-map.sh | bash'
+export PATH="$HOME/.local/bin:$PATH"
+lark-memory-cli memory --help
 ```
 
-当前分支开发期间，使用上面的构建方式试用。常规 `lark-memory-cli --update` 从安装源码目录的 `origin/jhn_memory` 重建。该分支的改动合入后可随常规更新取得。如果首次用旧二进制升级后仍看到旧 Skill，运行新版本同步下来的 `memoryctl refresh`：
+安装器复用现有飞书登录态，并安装工作地图的 `memory-get` Skill。原通用版的受管 Skill 会移入归档目录。重开 Agent 会话后生效。
+
+## 升级
 
 ```bash
-"$HOME/.lark-cli-memory/bin/memoryctl" refresh
+lark-memory-cli update --check --json
+lark-memory-cli --update
 ```
+
+两条命令都使用安装时记录的源码目录和分支，从该目录的 `origin` 获取更新。旧安装缺少记录时使用其源码当前分支。首次从旧通用版迁移时请执行上面的安装命令。
+
+如果以后从另一个发布分支安装，在安装时设置 `LARK_CLI_MEMORY_BRANCH`。新仓库可指定 `LARK_CLI_MEMORY_REPO` 和独立的 `LARK_CLI_MEMORY_DIR`。同一个默认安装位置代表一个版本；并行发行的产品需要各自的命令入口和 Skill 名。
+
+## 停用和卸载
+
+```bash
+# 暂时停用，之后用 enable 恢复
+"$HOME/.lark-cli-memory/bin/memoryctl" disable
+
+# 卸载工作地图命令、二进制、受管 Skill 和控制脚本
+"$HOME/.lark-cli-memory/bin/memoryctl" uninstall
+```
+
+以上路径按默认源码目录给出。卸载会保留源码、共享 Skill、旧版 Skill 的归档和飞书登录配置。新开 Agent 会话即可刷新 Skill 列表。

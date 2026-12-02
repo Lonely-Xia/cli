@@ -139,3 +139,18 @@ legacy_status="$(
 assert_contains "$legacy_status" '"status": "disabled"'
 test -f "$legacy_home/.agents/skills/.disabled/memory-get/SKILL.md" || fail "legacy codex disabled state did not carry to canonical agents root"
 test ! -e "$legacy_home/.agents/skills/memory-get" || fail "legacy codex disabled state was re-enabled"
+
+# A disabled installation is fully removable without touching shared skills,
+# other CLI binaries, source changes, or migration archives.
+mkdir -p "$source_dir/bin"
+cp "$repo_root/scripts/memoryctl.sh" "$source_dir/bin/memoryctl"
+touch "$source_dir/local-notes" "$prefix/bin/lark-cli"
+run_memoryctl disable >/dev/null
+status="$(run_memoryctl uninstall --json)"
+assert_contains "$status" '"status":"uninstalled"'
+for path in "$prefix/bin/lark-memory-cli" "$prefix/bin/.disabled/lark-memory-cli" "$app_dir/lark-cli" "$home/.agents/skills/.disabled/memory-get" "$source_dir/bin/memoryctl"; do
+  test ! -e "$path" || fail "uninstall left $path"
+done
+for path in "$prefix/bin/lark-cli" "$home/.agents/skills/lark-shared/SKILL.md" "$source_dir/local-notes" "$home/.agents/skills/.disabled/lark-memory-cli-retired/memory-list/SKILL.md"; do
+  test -f "$path" || fail "uninstall removed $path"
+done
